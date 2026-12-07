@@ -4,18 +4,18 @@ import type { Metadata } from "next";
 
 import { CopyCouponButton } from "@/components/copy-coupon-button";
 import { SiteHeader } from "@/components/site-header";
-import { getCouponsFromSources } from "@/lib/coupons";
+import { getCouponsFromFirestore } from "@/lib/coupons";
 
 export const instant = false;
 
 export const metadata: Metadata = {
   title: "Cupons disponíveis | Garimpo",
   description:
-    "Cupons de desconto para Mercado Livre, Shopee e AliExpress, atualizados pela Méliuz.",
+    "Cupons de desconto para Mercado Livre, Shopee e AliExpress, armazenados no Firebase.",
 };
 
 async function CouponCatalog() {
-  const stores = await getCouponsFromSources();
+  const stores = await getCouponsFromFirestore();
   const couponsCount = stores.reduce(
     (total, result) => total + result.coupons.length,
     0,
@@ -23,7 +23,7 @@ async function CouponCatalog() {
   if (couponsCount === 0 && stores.every((result) => result.error)) {
     return (
       <div className="notice error" role="alert">
-        <p>As fontes de cupons estão temporariamente indisponíveis.</p>
+        <p>Os cupons do Firebase estão temporariamente indisponíveis.</p>
         <ul>
           {stores.map((result) => (
             <li key={result.store.id}>
@@ -38,7 +38,7 @@ async function CouponCatalog() {
   return (
     <>
       <p className="coupon-updated">
-        Atualização automática com cache de até uma hora.
+        Cupons sincronizados automaticamente a cada hora.
       </p>
       {stores.map(({ store, coupons, error }) => {
         return (
@@ -97,15 +97,16 @@ export default function CouponsPage() {
         <p className="eyebrow">Ofertas para aproveitar</p>
         <h1 id="coupon-page-title">Cupons disponíveis</h1>
         <p>
-          Códigos publicados pela Méliuz para Mercado Livre, Shopee e AliExpress.
+          Cupons armazenados no Firebase para Mercado Livre, Shopee e AliExpress.
           Confira as regras e a disponibilidade na loja antes de finalizar a compra.
         </p>
       </section>
       <section className="coupon-catalog" aria-label="Lista de cupons">
         <p className="notice coupon-disclaimer">
           Alguns cupons podem ser exclusivos da Méliuz ou exigir condições
-          específicas. A lista reflete as páginas da fonte e pode levar até uma hora
-          para acompanhar alterações ou vencimentos.
+          específicas. A lista é sincronizada das páginas da Méliuz aproximadamente
+          a cada hora.
+          A fonte pode levar algum tempo para refletir alterações ou vencimentos.
         </p>
         <Suspense fallback={<p className="notice">Carregando cupons…</p>}>
           <CouponCatalog />

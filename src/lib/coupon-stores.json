@@ -1,0 +1,20 @@
+[
+  {
+    "id": "mercado-livre",
+    "name": "Mercado Livre",
+    "url": "https://www.meliuz.com.br/desconto/cupom-desconto-mercado-livre",
+    "storeUrl": "https://www.mercadolivre.com.br/"
+  },
+  {
+    "id": "shopee",
+    "name": "Shopee",
+    "url": "https://www.meliuz.com.br/desconto/cupom-shopee",
+    "storeUrl": "https://shopee.com.br/"
+  },
+  {
+    "id": "aliexpress",
+    "name": "AliExpress",
+    "url": "https://www.meliuz.com.br/desconto/cupom-aliexpress",
+    "storeUrl": "https://pt.aliexpress.com/"
+  }
+]

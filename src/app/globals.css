@@ -294,6 +294,16 @@ main {
   font-size: 0.82rem;
 }
 
+.active-search {
+  text-align: right;
+}
+
+.active-search a {
+  margin-left: 6px;
+  color: var(--green);
+  font-weight: 800;
+}
+
 .product-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));

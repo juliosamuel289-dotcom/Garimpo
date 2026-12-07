@@ -1,4 +1,4 @@
-name: Sync Mercado Livre profile
+name: Sync Garimpo data
 
 on:
   schedule:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sync-mercado-livre-profile
+  group: sync-garimpo-data
   cancel-in-progress: false
 
 jobs:
@@ -17,13 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MELI_AFFILIATE_TOOL: "51963698"
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run sync:profile
+      - name: Install dependencies
+        id: dependencies
+        run: npm ci
+      - name: Sync products
+        run: npm run sync:profile
+      - name: Sync coupons
+        if: ${{ always() && steps.dependencies.outcome == 'success' }}
+        run: npm run sync:coupons

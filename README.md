@@ -1,22 +1,22 @@
 # Garimpo
 Site para produtos comissionados.
 
-Vitrine de ofertas com Next.js App Router, React, Tailwind CSS e Supabase. O catálogo é consultado no servidor, com busca textual em português e paginação de 24 produtos.
+Vitrine de ofertas com Next.js App Router, React, Tailwind CSS e Firebase/Firestore. O catálogo é consultado no servidor, com busca por título e categoria e paginação de 24 produtos.
 
 ## Configuração
 
-1. Configure o projeto Supabase e execute [`supabase/schema.sql`](./supabase/schema.sql) no SQL Editor caso ainda não tenha feito isso.
-2. Na Vercel, configure `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` nas variáveis de ambiente do projeto. Para desenvolvimento local, copie `.env.example` para `.env.local` e preencha as mesmas variáveis.
-3. O catálogo já foi migrado para a tabela `public.produtos`. Não há importador JSON neste projeto.
-4. A rotina do GitHub Actions em [`.github/workflows/sync-profile.yml`](./.github/workflows/sync-profile.yml) lê a lista pública “Minhas recomendações” a cada hora e atualiza o Supabase. Ela inclui o código de afiliado `matt_tool=51963698` nos links.
-5. Conecte o repositório GitHub à Vercel para publicar o site e habilite o GitHub Actions. Cadastre `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` em **Settings → Secrets and variables → Actions → New repository secret** no GitHub. O primeiro sincronismo pode ser iniciado na aba **Actions → Sync Mercado Livre profile → Run workflow**; os seguintes são agendados de hora em hora.
-6. A chave `service_role` é usada apenas pelo GitHub Actions para gravar no banco. Não a configure na Vercel, no `.env.local`, no `.env.example`, no navegador ou em variáveis `NEXT_PUBLIC_*`.
+1. Crie um projeto no Firebase e habilite o Firestore Database.
+2. Crie uma conta de serviço com acesso ao Firestore e configure o JSON integral como `FIREBASE_SERVICE_ACCOUNT_JSON` na Vercel e no `.env.local` para desenvolvimento. Não use prefixo `NEXT_PUBLIC_` nessa variável.
+3. O catálogo usa a coleção `produtos`; o sincronizador cria documentos nessa coleção automaticamente.
+4. A rotina do GitHub Actions em [`.github/workflows/sync-profile.yml`](./.github/workflows/sync-profile.yml) importa os produtos públicos do perfil e sincroniza os cupons da Méliuz a cada hora. Os links de produtos incluem o código de afiliado `matt_tool=51963698`.
+5. Cadastre o conteúdo integral da conta de serviço Firebase em `FIREBASE_SERVICE_ACCOUNT_JSON` como secret do GitHub Actions. O primeiro sincronismo pode ser iniciado em **Actions → Sync Garimpo data → Run workflow**. Produtos com IDs ainda ausentes do Firestore aparecem como mensagens prontas no resumo da execução para publicação manual no grupo do WhatsApp.
+6. A conta de serviço é usada somente no servidor e no sincronizador. Nunca a exponha no navegador, no repositório ou em variáveis `NEXT_PUBLIC_*`.
 
 ## Cupons
 
-A página [`/cupons`](./src/app/cupons/page.tsx) consulta no servidor as páginas de cupons da Méliuz para Mercado Livre, Shopee e AliExpress. As respostas são armazenadas em cache por até uma hora; não é necessário criar uma tabela no Supabase nem configurar outro workflow. Os códigos são removidos quando deixam de aparecer na fonte após a atualização do cache. A Méliuz não informa datas confiáveis de vencimento para todos os cupons, e a fonte pode levar algum tempo para removê-los.
+A página [`/cupons`](./src/app/cupons/page.tsx) lê a coleção `cupons` do Firestore. O sincronizador consulta as páginas da Méliuz para Mercado Livre, Shopee e AliExpress a cada hora, atualiza os cupons encontrados e marca como inativos os que deixaram de aparecer em uma fonte consultada com sucesso. Se uma fonte falhar ou retornar uma página sem cupons reconhecíveis, os dados já existentes daquela loja são preservados. A Méliuz não informa datas confiáveis de vencimento para todos os cupons, e a fonte pode levar algum tempo para removê-los.
 
-O sincronizador importa os produtos exibidos publicamente no perfil; não consegue ler produtos privados ou outros itens da conta. Como o Mercado Livre não fornece um feed oficial para essa lista, a rotina interpreta a página pública e pode precisar de ajustes se o formato mudar ou o acesso automatizado for bloqueado. Em caso de erro, ela não apaga produtos já cadastrados. Verifique no painel de afiliados se o parâmetro `matt_tool` está atribuindo as comissões esperadas.
+O sincronizador de produtos importa os itens exibidos publicamente no perfil; não consegue ler produtos privados ou outros itens da conta. Como o Mercado Livre não fornece um feed oficial para essa lista, a rotina interpreta a página pública e pode precisar de ajustes se o formato mudar ou o acesso automatizado for bloqueado. Em caso de erro, ela não apaga produtos já cadastrados. Verifique no painel de afiliados se o parâmetro `matt_tool` está atribuindo as comissões esperadas.
 
 ## Desenvolvimento
 
@@ -31,7 +31,7 @@ npm run lint
 npm run build
 ```
 
-A página busca no Supabase no servidor. A pesquisa consulta título e categoria; a paginação carrega 24 produtos por página.
+A página consulta o Firestore no servidor. A pesquisa normaliza acentos e filtra título e categoria; a paginação carrega 24 produtos por página. Como o Firestore não oferece busca textual nativa, a filtragem lê a coleção `produtos` antes de paginar; para catálogos grandes, use um serviço dedicado de busca.
 
 Para testar a leitura da lista sem gravar no banco, execute no PowerShell:
 
@@ -39,3 +39,13 @@ Para testar a leitura da lista sem gravar no banco, execute no PowerShell:
 $env:MELI_AFFILIATE_TOOL = "51963698"
 npm run sync:profile -- --dry-run
 ```
+
+Para testar a leitura dos cupons sem gravar no banco:
+
+```powershell
+npm run sync:coupons -- --dry-run
+```
+
+Para sincronizar os cupons manualmente, execute `npm run sync:coupons`. O comando
+lê a credencial de `.env.local`; o GitHub Actions executa os dois sincronizadores
+automaticamente a cada hora.

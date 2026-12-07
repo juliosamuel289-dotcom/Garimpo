@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 import { ShareProductButton } from "@/components/share-product-button";
-import type { Product } from "@/lib/database.types";
+import type { Product } from "@/lib/products";
 
 function safeHttpsUrl(value: string) {
   try {

@@ -2,18 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 
-import { getSupabaseServerClient } from "@/lib/supabase";
+import { getProductById } from "@/lib/products";
 
 export const instant = false;
-
-type ProductShare = {
-  id: string;
-  titulo: string;
-  link: string;
-  imagem: string;
-  preco: string | null;
-  preco_valor: number | null;
-};
 
 type ProductParams = {
   params: Promise<{ id: string }>;
@@ -21,24 +12,7 @@ type ProductParams = {
 
 async function getProduct(id: string) {
   "use cache";
-
-  const supabase = getSupabaseServerClient();
-  if (!supabase) {
-    return null;
-  }
-
-  const result = await supabase
-    .from("produtos")
-    .select("id, titulo, link, imagem, preco, preco_valor")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (result.error) {
-    console.error("Supabase shared product query failed:", result.error.message);
-    return null;
-  }
-
-  return result.data as ProductShare | null;
+  return getProductById(id);
 }
 
 function safeHttpsUrl(value: string) {
@@ -50,7 +24,10 @@ function safeHttpsUrl(value: string) {
   }
 }
 
-function formatPrice(product: ProductShare) {
+function formatPrice(product: Awaited<ReturnType<typeof getProductById>>) {
+  if (!product) {
+    return null;
+  }
   if (product.preco) {
     return product.preco;
   }

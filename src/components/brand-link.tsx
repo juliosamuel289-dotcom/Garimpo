@@ -4,14 +4,7 @@ import Link from "next/link";
 
 export function BrandLink() {
   return (
-    <Link
-      className="brand"
-      href="/"
-      onClick={(event) => {
-        event.preventDefault();
-        window.location.reload();
-      }}
-    >
+    <Link className="brand" href="/" aria-label="Ir para a página inicial do Garimpo">
       <span className="brand-mark" aria-hidden="true">
         g
       </span>

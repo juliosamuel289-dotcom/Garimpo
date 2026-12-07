@@ -3,8 +3,7 @@ import { Suspense } from "react";
 
 import { ProductCard } from "@/components/product-card";
 import { SiteHeader } from "@/components/site-header";
-import type { Product } from "@/lib/database.types";
-import { getSupabaseServerClient } from "@/lib/supabase";
+import { getProductCatalog } from "@/lib/products";
 
 const PAGE_SIZE = 24;
 const MAX_QUERY_LENGTH = 100;
@@ -33,48 +32,31 @@ function pageUrl(page: number, query: string) {
 }
 
 async function ProductCatalog({ params }: { params: CatalogParams }) {
-  const supabase = getSupabaseServerClient();
+  const result = await getProductCatalog({
+    page: params.page,
+    pageSize: PAGE_SIZE,
+    query: params.query,
+  });
 
-  if (!supabase) {
+  if (result.status === "unconfigured") {
     return (
       <p className="notice" role="status">
-        Configure NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-        em <code>.env.local</code> para conectar o catálogo ao Supabase.
+        Configure FIREBASE_SERVICE_ACCOUNT_JSON em <code>.env.local</code> para
+        conectar o catálogo ao Firebase.
       </p>
     );
   }
 
-  let request = supabase
-    .from("produtos")
-    .select(
-      "id, titulo, link, imagem, preco, preco_valor, categoria, criado_em, busca",
-      { count: "exact" },
-    )
-    .order("criado_em", { ascending: false });
-
-  if (params.query) {
-    request = request.textSearch("busca", params.query, {
-      config: "portuguese",
-      type: "websearch",
-    });
-  }
-
-  const offset = (params.page - 1) * PAGE_SIZE;
-  const result = await request.range(offset, offset + PAGE_SIZE - 1);
-
-  if (result.error) {
-    console.error("Supabase product query failed:", result.error.message);
+  if (result.status === "error") {
     return (
       <p className="notice error" role="alert">
-        Não foi possível carregar os produtos. Confira o esquema SQL, as credenciais
-        públicas e as políticas RLS do Supabase.
+        Não foi possível carregar os produtos. Confira a conta de serviço e o
+        acesso ao Firestore.
       </p>
     );
   }
 
-  const products = (result.data ?? []) as Product[];
-  const total = result.count ?? 0;
-  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const { products, total, totalPages } = result;
 
   if (params.page > 1 && params.page > totalPages) {
     return (
@@ -91,7 +73,11 @@ async function ProductCatalog({ params }: { params: CatalogParams }) {
         <span>
           {total} {total === 1 ? "produto encontrado" : "produtos encontrados"}
         </span>
-        {params.query ? <span>Busca: “{params.query}”</span> : null}
+        {params.query ? (
+          <span className="active-search">
+            Busca: “{params.query}” <Link href="/">Limpar</Link>
+          </span>
+        ) : null}
       </div>
 
       {products.length > 0 ? (
@@ -106,7 +92,7 @@ async function ProductCatalog({ params }: { params: CatalogParams }) {
           <p>
             {params.query
               ? "Tente outros termos para encontrar um achado."
-              : "Quando os produtos forem cadastrados no Supabase, eles aparecerão aqui."}
+              : "Quando os produtos forem cadastrados no Firebase, eles aparecerão aqui."}
           </p>
         </div>
       )}

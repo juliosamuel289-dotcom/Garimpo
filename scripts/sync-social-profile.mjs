@@ -1,5 +1,11 @@
-import { createClient } from "@supabase/supabase-js";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { appendFile } from "node:fs/promises";
 import * as cheerio from "cheerio";
+import nextEnv from "@next/env";
+
+const { loadEnvConfig } = nextEnv;
+loadEnvConfig(process.cwd());
 
 const PROFILE_URL =
   "https://www.mercadolivre.com.br/social/juliosamuel000/lists";
@@ -145,29 +151,91 @@ async function main() {
     return;
   }
 
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceRoleKey) {
+  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!serviceAccountJson) {
     throw new Error(
-      "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured as runtime secrets.",
+      "FIREBASE_SERVICE_ACCOUNT_JSON must contain the Firebase service account JSON.",
     );
   }
 
-  const supabase = createClient(supabaseUrl, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-      persistSession: false,
-    },
-  });
-  const { error } = await supabase
-    .from("produtos")
-    .upsert(products, { onConflict: "id" });
-  if (error) {
-    throw new Error(`Supabase product sync failed: ${error.message}`);
+  let serviceAccount;
+  try {
+    serviceAccount = JSON.parse(serviceAccountJson);
+  } catch {
+    throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON.");
   }
 
-  console.log(`Synced ${products.length} public profile products.`);
+  if (getApps().length === 0) {
+    initializeApp({ credential: cert(serviceAccount) });
+  }
+
+  const firestore = getFirestore();
+  const productsCollection = firestore.collection("produtos");
+  const existingSnapshot = await productsCollection.get();
+  const existingProducts = new Map(
+    existingSnapshot.docs.map((document) => [document.id, document.data()]),
+  );
+  const newProducts = products.filter(
+    (product) => !existingProducts.has(product.id),
+  );
+  const batch = firestore.batch();
+  const syncedAt = new Date().toISOString();
+
+  for (const product of products) {
+    const document = productsCollection.doc(product.id);
+    batch.set(document, {
+      ...product,
+      busca: [product.titulo, product.categoria ?? ""]
+        .join(" ")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase(),
+      criado_em: existingProducts.get(product.id)?.criado_em ?? syncedAt,
+    });
+  }
+
+  await batch.commit();
+  console.log(`Synced ${products.length} public profile products to Firebase.`);
+
+  if (newProducts.length === 0) {
+    console.log("No new products to publish.");
+  } else {
+    console.log(`Found ${newProducts.length} new products to publish:`);
+    for (const product of newProducts) {
+      console.log(`${product.id}: ${product.titulo} — ${product.preco ?? "sem preço"}`);
+    }
+  }
+
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    const summary = newProducts.length === 0
+      ? "## Ofertas novas\n\nNenhum produto novo nesta sincronização.\n"
+      : [
+          "## Ofertas novas para publicar no WhatsApp",
+          "",
+          "Copie cada mensagem e publique manualmente no grupo.",
+          "",
+          ...newProducts.flatMap((product, index) => {
+            const title = product.titulo.replace(/\s+/g, " ").replace(/```/g, "'''");
+            const message = [
+              "🔥 OFERTA NOVA",
+              "",
+              title,
+              product.preco ?? "Confira o preço no link",
+              product.link,
+            ].join("\n");
+            return [
+              `### Oferta ${index + 1}`,
+              "",
+              "```text",
+              message,
+              "```",
+              "",
+            ];
+          }),
+        ].join("\n");
+    await appendFile(summaryPath, `${summary}\n`, "utf8");
+  }
 }
 
 main().catch((error) => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 type ShareProductButtonProps = {
   productId: string;
   title: string;
@@ -13,6 +15,8 @@ export function ShareProductButton({
   price,
   productUrl,
 }: ShareProductButtonProps) {
+  const [message, setMessage] = useState("");
+
   function shareOnWhatsApp() {
     const productPageUrl = `${window.location.origin}/produto/${encodeURIComponent(productId)}`;
     const message = [
@@ -24,14 +28,21 @@ export function ShareProductButton({
       .filter(Boolean)
       .join("\n");
 
-    window.open(
+    const openedWindow = window.open(
       `https://wa.me/?text=${encodeURIComponent(message)}`,
       "_blank",
       "noopener,noreferrer",
     );
+
+    setMessage(
+      openedWindow
+        ? ""
+        : "Não foi possível abrir o WhatsApp. Permita pop-ups ou copie o link da página.",
+    );
   }
 
   return (
+    <>
     <button
       className="share-button"
       type="button"
@@ -40,5 +51,11 @@ export function ShareProductButton({
     >
       WhatsApp
     </button>
+    {message ? (
+      <span className="share-message" role="status" aria-live="polite">
+        {message}
+      </span>
+    ) : null}
+    </>
   );
 }

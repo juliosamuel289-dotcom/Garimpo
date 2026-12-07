@@ -7,12 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "sync:profile": "node scripts/sync-social-profile.mjs"
+    "sync:profile": "node scripts/sync-social-profile.mjs",
+    "sync:coupons": "node scripts/sync-coupons.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0",
     "cheerio": "^1.2.0",
-    "next": "16.4.3",
+    "firebase-admin": "^14.5.1",
+    "next": "^16.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
