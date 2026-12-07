@@ -1,5 +1,5 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { appendFile } from "node:fs/promises";
 import * as cheerio from "cheerio";
 import nextEnv from "@next/env";
@@ -131,6 +131,117 @@ async function fetchProducts() {
   return parseProducts(html);
 }
 
+function formatTelegramMessage(product) {
+  return [
+    "🔥 OFERTA NOVA",
+    "",
+    product.titulo,
+    product.preco ? `💰 ${product.preco}` : "Confira o preço no link",
+    "",
+    product.link,
+  ].join("\n");
+}
+
+async function sendTelegramMessage(token, chatId, text) {
+  let response;
+  try {
+    response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new Error("Could not reach the Telegram Bot API.");
+  }
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(`Telegram returned an invalid response (HTTP ${response.status}).`);
+  }
+
+  if (!response.ok || result.ok !== true) {
+    throw new Error(`Telegram rejected the message (HTTP ${response.status}).`);
+  }
+
+  return typeof result.result?.message_id === "number"
+    ? result.result.message_id
+    : null;
+}
+
+async function sendPendingTelegramOffers(firestore) {
+  const pendingSnapshot = await firestore
+    .collection("telegram_offer_outbox")
+    .where("status", "==", "pending")
+    .get();
+  const pendingDocuments = [...pendingSnapshot.docs].sort((left, right) =>
+    String(left.get("queued_at") ?? "").localeCompare(
+      String(right.get("queued_at") ?? ""),
+    ),
+  );
+  if (pendingDocuments.length === 0) {
+    return [];
+  }
+
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) {
+    throw new Error(
+      "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are required to send queued offers. The offers are saved and will be retried after configuration.",
+    );
+  }
+
+  const sentOffers = [];
+  let failedOffers = 0;
+
+  for (const [index, document] of pendingDocuments.entries()) {
+    const offer = document.data();
+    const attemptedAt = new Date().toISOString();
+
+    try {
+      await document.ref.update({
+        attempts: FieldValue.increment(1),
+        last_attempt_at: attemptedAt,
+      });
+      const messageId = await sendTelegramMessage(
+        token,
+        chatId,
+        formatTelegramMessage(offer),
+      );
+      await document.ref.update({
+        status: "sent",
+        sent_at: new Date().toISOString(),
+        telegram_message_id: messageId,
+        last_error: FieldValue.delete(),
+      });
+      sentOffers.push(offer);
+      console.log(`Sent Telegram offer for product ${document.id}.`);
+    } catch (error) {
+      failedOffers += 1;
+      const message =
+        error instanceof Error ? error.message : "Unexpected Telegram error.";
+      console.error(`Telegram offer ${document.id} remains pending: ${message}`);
+      try {
+        await document.ref.update({ last_error: message.slice(0, 500) });
+      } catch (updateError) {
+        console.error(`Could not record the failure for offer ${document.id}:`, updateError);
+      }
+    }
+
+    if (index < pendingDocuments.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 3_100));
+    }
+  }
+
+  if (failedOffers > 0) {
+    throw new Error(`${failedOffers} Telegram offer(s) remain pending for retry.`);
+  }
+
+  return sentOffers;
+}
+
 async function main() {
   if (!AFFILIATE_TOOL || !/^\d+$/.test(AFFILIATE_TOOL)) {
     throw new Error("MELI_AFFILIATE_TOOL must contain the affiliate tracking code.");
@@ -178,23 +289,38 @@ async function main() {
   const newProducts = products.filter(
     (product) => !existingProducts.has(product.id),
   );
-  const batch = firestore.batch();
+  const telegramOutbox = firestore.collection("telegram_offer_outbox");
   const syncedAt = new Date().toISOString();
+  const newProductIds = new Set(newProducts.map((product) => product.id));
 
-  for (const product of products) {
-    const document = productsCollection.doc(product.id);
-    batch.set(document, {
-      ...product,
-      busca: [product.titulo, product.categoria ?? ""]
-        .join(" ")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase(),
-      criado_em: existingProducts.get(product.id)?.criado_em ?? syncedAt,
-    });
+  for (let offset = 0; offset < products.length; offset += 200) {
+    const batch = firestore.batch();
+    for (const product of products.slice(offset, offset + 200)) {
+      batch.set(productsCollection.doc(product.id), {
+        ...product,
+        busca: [product.titulo, product.categoria ?? ""]
+          .join(" ")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase(),
+        criado_em: existingProducts.get(product.id)?.criado_em ?? syncedAt,
+      });
+
+      if (newProductIds.has(product.id)) {
+        batch.create(telegramOutbox.doc(product.id), {
+          produto_id: product.id,
+          titulo: product.titulo,
+          preco: product.preco,
+          link: product.link,
+          status: "pending",
+          queued_at: syncedAt,
+          attempts: 0,
+        });
+      }
+    }
+    await batch.commit();
   }
 
-  await batch.commit();
   console.log(`Synced ${products.length} public profile products to Firebase.`);
 
   if (newProducts.length === 0) {
@@ -206,33 +332,17 @@ async function main() {
     }
   }
 
+  const sentOffers = await sendPendingTelegramOffers(firestore);
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (summaryPath) {
-    const summary = newProducts.length === 0
-      ? "## Ofertas novas\n\nNenhum produto novo nesta sincronização.\n"
+    const summary = sentOffers.length === 0
+      ? "## Ofertas no Telegram\n\nNenhuma oferta pendente foi enviada nesta sincronização.\n"
       : [
-          "## Ofertas novas para publicar no WhatsApp",
+          "## Ofertas enviadas ao Telegram",
           "",
-          "Copie cada mensagem e publique manualmente no grupo.",
-          "",
-          ...newProducts.flatMap((product, index) => {
-            const title = product.titulo.replace(/\s+/g, " ").replace(/```/g, "'''");
-            const message = [
-              "🔥 OFERTA NOVA",
-              "",
-              title,
-              product.preco ?? "Confira o preço no link",
-              product.link,
-            ].join("\n");
-            return [
-              `### Oferta ${index + 1}`,
-              "",
-              "```text",
-              message,
-              "```",
-              "",
-            ];
-          }),
+          ...sentOffers.map(
+            (offer) => `- ${offer.titulo}${offer.preco ? ` — ${offer.preco}` : ""}`,
+          ),
         ].join("\n");
     await appendFile(summaryPath, `${summary}\n`, "utf8");
   }

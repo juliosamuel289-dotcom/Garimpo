@@ -9,7 +9,7 @@ Vitrine de ofertas com Next.js App Router, React, Tailwind CSS e Firebase/Firest
 2. Crie uma conta de serviço com acesso ao Firestore e configure o JSON integral como `FIREBASE_SERVICE_ACCOUNT_JSON` na Vercel e no `.env.local` para desenvolvimento. Não use prefixo `NEXT_PUBLIC_` nessa variável.
 3. O catálogo usa a coleção `produtos`; o sincronizador cria documentos nessa coleção automaticamente.
 4. A rotina do GitHub Actions em [`.github/workflows/sync-profile.yml`](./.github/workflows/sync-profile.yml) importa os produtos públicos do perfil e sincroniza os cupons da Méliuz a cada hora. Os links de produtos incluem o código de afiliado `matt_tool=51963698`.
-5. Cadastre o conteúdo integral da conta de serviço Firebase em `FIREBASE_SERVICE_ACCOUNT_JSON` como secret do GitHub Actions. O primeiro sincronismo pode ser iniciado em **Actions → Sync Garimpo data → Run workflow**. Produtos com IDs ainda ausentes do Firestore aparecem como mensagens prontas no resumo da execução para publicação manual no grupo do WhatsApp.
+5. Cadastre o conteúdo integral da conta de serviço Firebase em `FIREBASE_SERVICE_ACCOUNT_JSON` como secret do GitHub Actions. Crie um bot com o [@BotFather](https://t.me/BotFather), adicione-o ao grupo do Telegram com permissão para enviar mensagens e cadastre `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` como secrets do mesmo workflow. O sincronizador coloca produtos novos em uma fila no Firestore e envia as ofertas ao grupo; falhas ficam pendentes para nova tentativa na próxima execução. O primeiro sincronismo pode ser iniciado em **Actions → Sync Garimpo data → Run workflow**.
 6. A conta de serviço é usada somente no servidor e no sincronizador. Nunca a exponha no navegador, no repositório ou em variáveis `NEXT_PUBLIC_*`.
 
 ## Cupons
