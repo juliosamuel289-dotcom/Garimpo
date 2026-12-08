@@ -103,6 +103,13 @@ test("upgrades thumbnail filenames and preserves unrelated image URLs", () => {
   );
   assert.equal(
     getHighResolutionMercadoLivreImageUrl(
+      "https://http2.mlstatic.com/D_Q_NP_2X_612890-MLB108935264821_032026-F.webp",
+      "jpeg",
+    ),
+    "https://http2.mlstatic.com/D_Q_NP_2X_612890-MLB108935264821_032026-F.jpg",
+  );
+  assert.equal(
+    getHighResolutionMercadoLivreImageUrl(
       "https://images.example.com/product-AB.webp",
     ),
     "https://images.example.com/product-AB.webp",

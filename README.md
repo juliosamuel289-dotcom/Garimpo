@@ -22,6 +22,19 @@ O sincronizador de produtos descobre as listas públicas do perfil e percorre to
 
 Para os disparos no WhatsApp, as miniaturas do Mercado Livre são convertidas para a variante de alta resolução do CDN (até 1200 × 1200). Isso também se aplica a ofertas que já estavam pendentes na fila; mensagens que já foram enviadas não são republicadas.
 
+## Instagram
+
+O workflow [`.github/workflows/publish-instagram.yml`](./.github/workflows/publish-instagram.yml) publica uma foto por produto da coleção `produtos`, incluindo o catálogo existente e os produtos novos. O primeiro ciclo enfileira o catálogo atual uma única vez. Para evitar excesso de publicações, envia no máximo um post a cada 30 minutos e consulta o limite vigente da conta pela API (o limite documentado atualmente é de 50 publicações em 24 horas). Um catálogo grande pode levar alguns dias para ser publicado por completo.
+
+Para habilitar:
+
+1. Use uma conta profissional do Instagram conectada a uma Página do Facebook e configure um app Meta com as permissões `instagram_basic`, `instagram_content_publish` e `pages_read_engagement`, conforme a [documentação de publicação do Instagram](https://developers.facebook.com/docs/instagram-platform/content-publishing/).
+2. Em **Settings → Secrets and variables → Actions**, confirme que `FIREBASE_SERVICE_ACCOUNT_JSON` já está cadastrado e adicione `INSTAGRAM_ACCESS_TOKEN` e `INSTAGRAM_USER_ID` como secrets. O token deve ter permissão de publicação e permanecer válido.
+3. Cadastre `INSTAGRAM_SITE_URL` como uma variável do repositório, com o domínio público atual do site. Opcionalmente, configure `INSTAGRAM_GRAPH_API_VERSION`; o padrão é `v27.0`.
+4. O workflow roda a cada 30 minutos ou pode ser iniciado em **Actions → Publish Garimpo products to Instagram → Run workflow**.
+
+As publicações usam imagens JPEG públicas em alta resolução e incluem a página do produto no site na legenda. Links em legendas do Instagram não são clicáveis; o visitante pode abrir o perfil/site ou copiar o endereço.
+
 ## Desenvolvimento
 
 ```powershell

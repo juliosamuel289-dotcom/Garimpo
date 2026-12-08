@@ -9,7 +9,8 @@
     "lint": "eslint",
     "sync:profile": "node scripts/sync-social-profile.mjs",
     "sync:coupons": "node scripts/sync-coupons.mjs",
-    "send:whatsapp-offers": "node scripts/send-whatsapp-offers.mjs"
+    "send:whatsapp-offers": "node scripts/send-whatsapp-offers.mjs",
+    "publish:instagram": "node scripts/post-instagram-products.mjs"
   },
   "dependencies": {
     "cheerio": "^1.2.0",
