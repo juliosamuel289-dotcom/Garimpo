@@ -20,6 +20,8 @@ A página [`/cupons`](./src/app/cupons/page.tsx) lê a coleção `cupons` do Fir
 
 O sincronizador de produtos descobre as listas públicas do perfil e percorre todas as páginas de cada lista; não consegue ler produtos privados ou outros itens da conta. Para evitar sincronização parcial, uma falha ao carregar qualquer página interrompe a execução sem atualizar o Firestore. A rotina aceita até 20 páginas por lista e sinaliza quando o limite é excedido. Como o Mercado Livre não fornece um feed oficial para essas listas, a rotina interpreta a página pública e pode precisar de ajustes se o formato mudar ou o acesso automatizado for bloqueado. Em caso de erro, ela não apaga produtos já cadastrados. Verifique no painel de afiliados se o parâmetro `matt_tool` está atribuindo as comissões esperadas.
 
+Para os disparos no WhatsApp, as miniaturas do Mercado Livre são convertidas para a variante de alta resolução do CDN (até 1200 × 1200). Isso também se aplica a ofertas que já estavam pendentes na fila; mensagens que já foram enviadas não são republicadas.
+
 ## Desenvolvimento
 
 ```powershell

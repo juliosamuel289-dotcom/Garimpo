@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { getHighResolutionMercadoLivreImageUrl } from "./mercadolivre-image.mjs";
 
 const MAX_HTML_SIZE = 5 * 1024 * 1024;
 const MAX_LIST_PAGES = 20;
@@ -176,14 +177,15 @@ export function parseProducts(html, affiliateTool) {
     const titleElement = element.find("a.poly-component__title").first();
     const title = titleElement.text().trim();
     const rawLink = titleElement.attr("href");
-    const imageUrl = element
+    const sourceImageUrl = element
       .find("img.poly-component__picture")
       .first()
       .attr("src");
-    if (!title || !rawLink || !imageUrl) {
+    if (!title || !rawLink || !sourceImageUrl) {
       throw new Error("A product is missing its title, link, or image.");
     }
 
+    const imageUrl = getHighResolutionMercadoLivreImageUrl(sourceImageUrl);
     assertAllowedHost(imageUrl, "mlstatic.com");
     const affiliateLink = getAffiliateLink(rawLink, affiliateTool);
     const price = parsePrice(

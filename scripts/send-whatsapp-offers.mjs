@@ -2,6 +2,7 @@ import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import nextEnv from "@next/env";
 
+import { getHighResolutionMercadoLivreImageUrl } from "./lib/mercadolivre-image.mjs";
 import {
   formatWhatsAppCaption,
   formatWhatsAppCouponMessages,
@@ -63,7 +64,7 @@ async function sendPendingWhatsAppOffers(firestore) {
       });
       await sendWhatsAppImage({
         ...config,
-        mediaUrl: offer.imagem,
+        mediaUrl: getHighResolutionMercadoLivreImageUrl(offer.imagem),
         caption: formatWhatsAppCaption(offer),
       });
       await document.ref.update({

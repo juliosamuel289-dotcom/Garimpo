@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { fetchProfileProducts } from "./mercadolivre-profile.mjs";
+import { getHighResolutionMercadoLivreImageUrl } from "./mercadolivre-image.mjs";
 
 const PROFILE_URL = "https://www.mercadolivre.com.br/social/test-user/lists";
 const AFFILIATE_TOOL = "51963698";
@@ -10,7 +11,7 @@ function productCard(id, title = `Produto ${id}`) {
   return `
     <div class="poly-card">
       <a class="poly-component__title" href="https://www.mercadolivre.com.br/${id}?wid=${id}">${title}</a>
-      <img class="poly-component__picture" src="https://http2.mlstatic.com/${id}.jpg">
+      <img class="poly-component__picture" src="https://http2.mlstatic.com/${id}-AB.webp">
     </div>
   `;
 }
@@ -81,6 +82,31 @@ test("collects every page from discovered lists and de-duplicates product IDs", 
   );
   assert.equal(calls.length, 4);
   assert.ok(products.every((product) => product.link.includes("matt_tool=51963698")));
+  assert.equal(
+    products[0].imagem,
+    "https://http2.mlstatic.com/MLB1234567890-F.webp",
+  );
+});
+
+test("upgrades thumbnail filenames and preserves unrelated image URLs", () => {
+  assert.equal(
+    getHighResolutionMercadoLivreImageUrl(
+      "https://http2.mlstatic.com/D_Q_NP_2X_612890-MLB108935264821_032026-AB-kit-2-bone-basico.webp",
+    ),
+    "https://http2.mlstatic.com/D_Q_NP_2X_612890-MLB108935264821_032026-F.webp",
+  );
+  assert.equal(
+    getHighResolutionMercadoLivreImageUrl(
+      "https://http2.mlstatic.com/D_Q_NP_2X_612890-MLB108935264821_032026-F.webp",
+    ),
+    "https://http2.mlstatic.com/D_Q_NP_2X_612890-MLB108935264821_032026-F.webp",
+  );
+  assert.equal(
+    getHighResolutionMercadoLivreImageUrl(
+      "https://images.example.com/product-AB.webp",
+    ),
+    "https://images.example.com/product-AB.webp",
+  );
 });
 
 test("continues through empty pages until the last declared page", async () => {
