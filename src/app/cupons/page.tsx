@@ -38,7 +38,7 @@ async function CouponCatalog() {
   return (
     <>
       <p className="coupon-updated">
-        Cupons sincronizados automaticamente a cada hora.
+        Cupons sincronizados automaticamente a cada 5 minutos.
       </p>
       {stores.map(({ store, coupons, error }) => {
         return (
@@ -105,7 +105,7 @@ export default function CouponsPage() {
         <p className="notice coupon-disclaimer">
           Alguns cupons podem ser exclusivos da Méliuz ou exigir condições
           específicas. A lista é sincronizada das páginas da Méliuz aproximadamente
-          a cada hora.
+          a cada 5 minutos.
           A fonte pode levar algum tempo para refletir alterações ou vencimentos.
         </p>
         <Suspense fallback={<p className="notice">Carregando cupons…</p>}>

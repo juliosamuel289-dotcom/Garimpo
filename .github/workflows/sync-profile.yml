@@ -34,9 +34,9 @@ jobs:
         run: npm ci
       - name: Sync products
         run: npm run sync:profile
-      - name: Send WhatsApp offers
-        if: ${{ always() && steps.dependencies.outcome == 'success' }}
-        run: npm run send:whatsapp-offers
       - name: Sync coupons
         if: ${{ always() && steps.dependencies.outcome == 'success' }}
         run: npm run sync:coupons
+      - name: Send WhatsApp offers and coupons
+        if: ${{ always() && steps.dependencies.outcome == 'success' }}
+        run: npm run send:whatsapp-offers

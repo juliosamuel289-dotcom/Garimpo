@@ -4,6 +4,8 @@ import { getFirestore } from "firebase-admin/firestore";
 import nextEnv from "@next/env";
 import { readFile } from "node:fs/promises";
 
+import { getCouponWhatsAppState } from "./lib/whatsapp.mjs";
+
 const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());
 
@@ -88,6 +90,9 @@ async function writeStoreCoupons(firestore, store, coupons) {
     .where("loja_id", "==", store.id)
     .get();
   const currentIds = new Set(coupons.map((coupon) => coupon.id));
+  const existingDocuments = new Map(
+    currentSnapshot.docs.map((document) => [document.id, document]),
+  );
   const updatedAt = new Date().toISOString();
   const writes = [];
 
@@ -101,17 +106,24 @@ async function writeStoreCoupons(firestore, store, coupons) {
     }
   }
   for (const coupon of coupons) {
+    const existingDocument = existingDocuments.get(coupon.id);
+    const data = {
+      loja_id: store.id,
+      loja_nome: store.name,
+      loja_url: store.storeUrl,
+      pagina_meliuz: store.url,
+      titulo: coupon.title,
+      codigo: coupon.code,
+      regras: coupon.rules,
+      ativo: true,
+      atualizado_em: updatedAt,
+      ...getCouponWhatsAppState(existingDocument?.data(), updatedAt),
+    };
+
     writes.push({
       type: "set",
       reference: collection.doc(coupon.id),
-      data: {
-        loja_id: store.id,
-        titulo: coupon.title,
-        codigo: coupon.code,
-        regras: coupon.rules,
-        ativo: true,
-        atualizado_em: updatedAt,
-      },
+      data,
     });
   }
 
