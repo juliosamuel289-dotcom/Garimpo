@@ -330,6 +330,7 @@ async function main() {
           titulo: product.titulo,
           preco: product.preco,
           preco_promocional: product.preco_promocional ?? null,
+          cupom: product.cupom ?? null,
           imagem: product.imagem,
           link: product.link,
           status: "pending",

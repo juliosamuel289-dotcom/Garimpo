@@ -7,18 +7,22 @@ import {
   WhatsAppApiError,
 } from "./whatsapp.mjs";
 
-test("formats the product, promotional price, and direct link", () => {
+test("formats the offer with the style, coupon, and notice", () => {
   const caption = formatWhatsAppCaption({
     titulo: "Fone sem fio",
     preco: "R$ 199,90",
     preco_promocional: "R$ 149,90",
+    cupom: "FONE10",
     link: "https://example.com/produto",
   });
 
-  assert.match(caption, /\*Fone sem fio\*/);
-  assert.match(caption, /De: R\$ 199,90/);
-  assert.match(caption, /Por: R\$ 149,90/);
+  assert.match(caption, /🎁 \*Fone sem fio\*/);
+  assert.match(caption, /💸 De: R\$ 199,90/);
+  assert.match(caption, /🔥 POR: R\$ 149,90/);
+  assert.match(caption, /🏷️ Cupom: FONE10/);
+  assert.match(caption, /🛒 Compre aqui:/);
   assert.match(caption, /https:\/\/example\.com\/produto/);
+  assert.match(caption, /⚠️ Anúncio \| Preço e estoque podem variar\./);
 });
 
 test("formats the available price when there is no promotional price", () => {
@@ -28,8 +32,9 @@ test("formats the available price when there is no promotional price", () => {
     link: "https://example.com/produto",
   });
 
-  assert.match(caption, /💰 R\$ 199,90/);
-  assert.doesNotMatch(caption, /Por:/);
+  assert.match(caption, /🔥 POR: R\$ 199,90/);
+  assert.doesNotMatch(caption, /💸 De:|🏷️ Cupom:/);
+  assert.doesNotMatch(caption, /Cupom:/);
 });
 
 test("sends an authenticated image message to the configured channel", async () => {

@@ -7,7 +7,7 @@ export class WhatsAppApiError extends Error {
 }
 
 export function formatWhatsAppCaption(offer) {
-  const lines = ["🔥 *OFERTA NOVA*", "", `*${offer.titulo}*`];
+  const lines = [`🎁 *${offer.titulo}*`, ""];
   const promotionalPrice =
     typeof offer.preco_promocional === "string"
       ? offer.preco_promocional
@@ -15,16 +15,27 @@ export function formatWhatsAppCaption(offer) {
 
   if (promotionalPrice && promotionalPrice !== offer.preco) {
     if (offer.preco) {
-      lines.push(`💰 De: ${offer.preco}`);
+      lines.push(`💸 De: ${offer.preco}`);
     }
-    lines.push(`🔥 Por: ${promotionalPrice}`);
+    lines.push(`🔥 POR: ${promotionalPrice}`);
   } else if (offer.preco) {
-    lines.push(`💰 ${offer.preco}`);
+    lines.push(`🔥 POR: ${offer.preco}`);
   } else {
-    lines.push("Confira o preço no link");
+    lines.push("🔥 Confira o preço no link");
   }
 
-  lines.push("", `🔗 ${offer.link}`);
+  const coupon = typeof offer.cupom === "string" ? offer.cupom.trim() : "";
+  if (coupon) {
+    lines.push(`🏷️ Cupom: ${coupon}`);
+  }
+
+  lines.push(
+    "",
+    "🛒 Compre aqui:",
+    `🔗 ${offer.link}`,
+    "",
+    "⚠️ Anúncio | Preço e estoque podem variar.",
+  );
   return lines.join("\n");
 }
 
