@@ -188,9 +188,10 @@ async function sendPendingTelegramOffers(firestore) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) {
-    throw new Error(
-      "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are required to send queued offers. The offers are saved and will be retried after configuration.",
+    console.warn(
+      "Telegram credentials are not configured. Queued Telegram offers remain pending; configure TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to send them.",
     );
+    return [];
   }
 
   const sentOffers = [];
@@ -293,9 +294,9 @@ async function main() {
   const syncedAt = new Date().toISOString();
   const newProductIds = new Set(newProducts.map((product) => product.id));
 
-  for (let offset = 0; offset < products.length; offset += 200) {
+  for (let offset = 0; offset < products.length; offset += 150) {
     const batch = firestore.batch();
-    for (const product of products.slice(offset, offset + 200)) {
+    for (const product of products.slice(offset, offset + 150)) {
       batch.set(productsCollection.doc(product.id), {
         ...product,
         busca: [product.titulo, product.categoria ?? ""]
@@ -311,6 +312,17 @@ async function main() {
           produto_id: product.id,
           titulo: product.titulo,
           preco: product.preco,
+          link: product.link,
+          status: "pending",
+          queued_at: syncedAt,
+          attempts: 0,
+        });
+        batch.create(firestore.collection("whatsapp_offer_outbox").doc(product.id), {
+          produto_id: product.id,
+          titulo: product.titulo,
+          preco: product.preco,
+          preco_promocional: product.preco_promocional ?? null,
+          imagem: product.imagem,
           link: product.link,
           status: "pending",
           queued_at: syncedAt,

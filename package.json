@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "sync:profile": "node scripts/sync-social-profile.mjs",
-    "sync:coupons": "node scripts/sync-coupons.mjs"
+    "sync:coupons": "node scripts/sync-coupons.mjs",
+    "send:whatsapp-offers": "node scripts/send-whatsapp-offers.mjs"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

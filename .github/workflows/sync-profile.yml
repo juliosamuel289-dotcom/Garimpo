@@ -20,6 +20,9 @@ jobs:
       FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      WHATSAPP_API_URL: ${{ secrets.WHATSAPP_API_URL }}
+      WHATSAPP_API_KEY: ${{ secrets.WHATSAPP_API_KEY }}
+      WHATSAPP_CHANNEL_ID: ${{ secrets.WHATSAPP_CHANNEL_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,6 +34,9 @@ jobs:
         run: npm ci
       - name: Sync products
         run: npm run sync:profile
+      - name: Send WhatsApp offers
+        if: ${{ always() && steps.dependencies.outcome == 'success' }}
+        run: npm run send:whatsapp-offers
       - name: Sync coupons
         if: ${{ always() && steps.dependencies.outcome == 'success' }}
         run: npm run sync:coupons
