@@ -291,6 +291,11 @@ async function main() {
     (product) => !existingProducts.has(product.id),
   );
   const telegramOutbox = firestore.collection("telegram_offer_outbox");
+  const whatsappOutbox = firestore.collection("whatsapp_offer_outbox");
+  const existingWhatsAppOffers = await whatsappOutbox.get();
+  const queuedWhatsAppOfferIds = new Set(
+    existingWhatsAppOffers.docs.map((document) => document.id),
+  );
   const syncedAt = new Date().toISOString();
   const newProductIds = new Set(newProducts.map((product) => product.id));
 
@@ -317,7 +322,10 @@ async function main() {
           queued_at: syncedAt,
           attempts: 0,
         });
-        batch.create(firestore.collection("whatsapp_offer_outbox").doc(product.id), {
+      }
+
+      if (!queuedWhatsAppOfferIds.has(product.id)) {
+        batch.create(whatsappOutbox.doc(product.id), {
           produto_id: product.id,
           titulo: product.titulo,
           preco: product.preco,
@@ -328,6 +336,7 @@ async function main() {
           queued_at: syncedAt,
           attempts: 0,
         });
+        queuedWhatsAppOfferIds.add(product.id);
       }
     }
     await batch.commit();
